@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PlanoInspector">
+<link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/192/2920/2920277.png">
+<title>PlanoInspector PRO</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background:#f0f2f5; padding-bottom: 80px; }
+header { background: linear-gradient(135deg,#0066cc,#004999); color:#fff; padding:18px 16px; padding-top: env(safe-area-inset-top, 18px); position:sticky; top:0; z-index:100; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+header h1 { font-size:20px; }
+.save-status { font-size:11px; opacity:.85; margin-top:4px; }
+.container { padding:14px; max-width:900px; margin:0 auto; }
+.card { background:#fff; border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+.card h3 { margin-bottom:10px; color:#0066cc; }
+.btn { display:inline-block; background:#0066cc; color:#fff; border:none; padding:12px 18px; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; margin:4px; min-height:44px; }
+.btn-secondary { background:#6c757d; }
+.btn-success { background:#28a745; }
+.btn-danger { background:#dc3545; }
+.btn-warning { background:#fd7e14; }
+.btn-info { background:#17a2b8; }
+.btn-purple { background:#7c3aed; }
+.btn-block { display:block; width:100%; margin: 6px 0; }
+.btn-row { display:flex; gap:8px; }
+.btn-row .btn { flex:1; margin:4px 0; }
+input[type="text"], input[type="file"], textarea, select { width:100%; padding:12px; border:1px solid #ccc; border-radius:8px; font-size:16px; margin:6px 0; background:#fff; }
+textarea { min-height:70px; resize:vertical; }
+#planContainer { position:relative; overflow:auto; max-width:100%; border:2px dashed #aaa; border-radius:10px; background:#fafafa; min-height:200px; }
+#planCanvas { display:block; max-width:100%; cursor:crosshair; }
+.marker { position:absolute; width:32px; height:32px; background:#dc3545; color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:14px; transform:translate(-50%,-50%); border:3px solid #fff; box-shadow:0 2px 4px rgba(0,0,0,.4); cursor:pointer; z-index:5; }
+.finding { background:#fffbe6; border-left:5px solid #fd7e14; border-radius:8px; padding:12px; margin:10px 0; }
+.finding img { max-width:100%; border-radius:8px; margin:8px 0; }
+.finding-header { display:flex; justify-content:space-between; align-items:center; font-weight:bold; margin-bottom:6px; }
+.empty { text-align:center; color:#888; padding:30px 10px; }
+.badge { background:#0066cc; color:#fff; padding:3px 8px; border-radius:12px; font-size:12px; }
+#installHint { background:#fff3cd; border:1px solid #ffeaa7; padding:10px; border-radius:8px; font-size:13px; margin-bottom:10px; }
+label { font-weight:600; display:block; margin-top:8px; font-size:14px; color:#333; }
+.coord-box { background:#e7f3ff; padding:8px; border-radius:6px; font-family:monospace; font-size:13px; margin:6px 0; }
+.modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.7); z-index:1000; justify-content:center; align-items:center; padding:14px; }
+.modal-content { background:#fff; border-radius:14px; padding:18px; max-width:500px; width:100%; max-height:90vh; overflow-y:auto; }
+.dwg-notice { background:#cce5ff; border:1px solid #007bff; color:#004085; padding:12px; border-radius:8px; margin:10px 0; font-size:13px; }
+.dwg-notice a { color:#0066cc; font-weight:bold; }
+.photo-options { display:flex; gap:8px; margin:8px 0; }
+.photo-options label { flex:1; background:#0066cc; color:#fff; padding:14px; border-radius:10px; text-align:center; cursor:pointer; font-size:14px; margin:0; }
+.photo-options label.gallery { background:#28a745; }
+.photo-options input { display:none; }
+.preview-img { max-width:100%; max-height:200px; border-radius:8px; margin:8px 0; display:block; }
+
+/* Tabs de planos */
+.plan-tabs { display:flex; gap:6px; overflow-x:auto; padding:6px 0; margin-bottom:8px; }
+.plan-tab { background:#e9ecef; padding:8px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; font-size:13px; font-weight:600; border:2px solid transparent; }
+.plan-tab.active { background:#0066cc; color:#fff; border-color:#004999; }
+.plan-tab .close { margin-left:6px; opacity:.7; }
+
+/* Firma */
+#signatureCanvas { border:2px solid #0066cc; border-radius:8px; background:#fff; touch-action:none; display:block; width:100%; height:180px; }
+.signature-preview { max-width:200px; border:1px solid #ddd; padding:6px; border-radius:6px; margin-top:8px; background:#fff; }
+
+/* Indicador de auto-guardado */
+.saved-indicator { color:#90ee90; }
+.saved-indicator.saving { color:#ffeb3b; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📐 PlanoInspector PRO</h1>
+  <div class="save-status">
+    <span class="saved-indicator" id="saveStatus">● Guardado automático activo</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <div id="installHint">
+    💡 <b>Instalar en iPhone:</b> En Safari toca <b>Compartir</b> ⬆️ → <b>Agregar a pantalla de inicio</b>
+  </div>
+
+  <!-- 1. Datos del informe -->
+  <div class="card">
+    <h3>📋 Datos del Informe</h3>
+    <label>Título del proyecto</label>
+    <input type="text" id="projectTitle" placeholder="Ej: Inspección Edificio Norte">
+    <label>Inspector</label>
+    <input type="text" id="inspectorName" placeholder="Tu nombre">
+    <label>Cargo / Empresa</label>
+    <input type="text" id="inspectorRole" placeholder="Ej: Ingeniero Civil - ABC S.A.">
+    <label>Fecha</label>
+    <input type="text" id="reportDate">
+    <label>Ubicación / Sección</label>
+    <input type="text" id="reportLocation" placeholder="Ej: Planta 1, Sector A">
+  </div>
+
+  <!-- 2. Cargar planos -->
+  <div class="card">
+    <h3>🗺️ Planos del Proyecto</h3>
+    <input type="file" id="planFile" accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf">
+    <small style="color:#666">Puedes cargar VARIOS planos. Formatos: PDF, PNG, JPG, DWG, DXF</small>
+
+    <div class="dwg-notice" id="dwgNotice" style="display:none;">
+      ⚠️ <b>Archivo DWG detectado.</b> Conviértelo gratis a PDF en
+      <a href="https://cloudconvert.com/dwg-to-pdf" target="_blank">CloudConvert</a> o
+      <a href="https://anyconv.com/es/conversor-de-dwg-a-pdf/" target="_blank">AnyConv</a>.
+      <br><br>
+      <button class="btn btn-info" onclick="usePlaceholder()">📐 Usar lienzo en blanco</button>
+    </div>
+
+    <div class="plan-tabs" id="planTabs"></div>
+
+    <div id="planContainer" style="margin-top:10px;">
+      <div class="empty" id="emptyPlan">Carga uno o más planos para comenzar</div>
+      <canvas id="planCanvas" style="display:none;"></canvas>
+    </div>
+    <p style="margin-top:8px;font-size:13px;color:#555;">👆 Toca el plano para marcar un hallazgo</p>
+  </div>
+
+  <!-- 3. Hallazgos -->
+  <div class="card">
+    <h3>🔍 Hallazgos <span class="badge" id="countBadge">0</span></h3>
+    <div id="findingsList">
+      <div class="empty">Aún no hay hallazgos registrados</div>
+    </div>
+  </div>
+
+  <!-- 4. Firma digital -->
+  <div class="card">
+    <h3>✍️ Firma del Inspector</h3>
+    <p style="font-size:13px;color:#666;margin-bottom:8px;">Firma con tu dedo en el recuadro:</p>
+    <canvas id="signatureCanvas"></canvas>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn btn-secondary" onclick="clearSignature()">🗑️ Borrar</button>
+      <button class="btn btn-success" onclick="saveSignature()">💾 Guardar firma</button>
+    </div>
+    <div id="signaturePreview"></div>
+  </div>
+
+  <!-- 5. Exportar -->
+  <div class="card">
+    <h3>📤 Exportar / Imprimir / Compartir</h3>
+    <button class="btn btn-success btn-block" onclick="exportPDF()">📄 Descargar Informe PDF</button>
+    <button class="btn btn-info btn-block" onclick="exportWord()">📝 Descargar Informe Word</button>
+    <button class="btn btn-purple btn-block" onclick="printReport()">🖨️ Imprimir (AirPrint)</button>
+    <button class="btn btn-warning btn-block" onclick="shareReport()">📲 Compartir (WhatsApp/Correo/Mensaje)</button>
+    <hr style="margin:14px 0;">
+    <button class="btn btn-secondary btn-block" onclick="exportData()">💾 Exportar respaldo (.json)</button>
+    <button class="btn btn-secondary btn-block" onclick="document.getElementById('importInput').click()">📥 Importar respaldo</button>
+    <input type="file" id="importInput" accept=".json" style="display:none;">
+    <button class="btn btn-danger btn-block" onclick="clearAll()">🗑️ Borrar todo</button>
+  </div>
+
+</div>
+
+<!-- Modal nuevo hallazgo -->
+<div class="modal" id="findingModal">
+  <div class="modal-content">
+    <h3>📍 Nuevo Hallazgo</h3>
+    <div class="coord-box" id="coordsDisplay">Coordenadas: -</div>
+
+    <label>Título del hallazgo</label>
+    <input type="text" id="findingTitle" placeholder="Ej: Grieta en muro">
+
+    <label>Severidad</label>
+    <select id="findingSeverity">
+      <option value="Baja">🟢 Baja</option>
+      <option value="Media" selected>🟡 Media</option>
+      <option value="Alta">🟠 Alta</option>
+      <option value="Crítica">🔴 Crítica</option>
+    </select>
+
+    <label>Descripción / Comentario</label>
+    <textarea id="findingComment" placeholder="Describe el hallazgo..."></textarea>
+
+    <label>📷 Foto del hallazgo</label>
+    <div class="photo-options">
+      <label>
+        📸 Tomar foto
+        <input type="file" id="cameraInput" accept="image/*" capture="environment">
+      </label>
+      <label class="gallery">
+        🖼️ Desde galería
+        <input type="file" id="galleryInput" accept="image/*">
+      </label>
+    </div>
+    <img id="photoPreview" class="preview-img" style="display:none;">
+
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="saveFinding()">✅ Guardar</button>
+      <button class="btn btn-secondary" onclick="closeModal()">❌ Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ============ ESTADO GLOBAL ============
+let state = {
+  projectTitle: '', inspectorName: '', inspectorRole: '',
+  reportDate: new Date().toLocaleDateString('es-ES'),
+  reportLocation: '',
+  plans: [],            // [{id, name, dataUrl, width, height}]
+  activePlanId: null,
+  findings: [],         // [{id, planId, number, title, severity, comment, coords, photo, date}]
+  signature: null
+};
+
+let currentCoords = null;
+let currentPhoto = null;
+const STORAGE_KEY = 'planoInspectorData_v3';
+
+// ============ AUTO-GUARDADO ============
+function saveState() {
+  document.getElementById('saveStatus').className = 'saved-indicator saving';
+  document.getElementById('saveStatus').textContent = '● Guardando...';
+  state.projectTitle = document.getElementById('projectTitle').value;
+  state.inspectorName = document.getElementById('inspectorName').value;
+  state.inspectorRole = document.getElementById('inspectorRole').value;
+  state.reportDate = document.getElementById('reportDate').value;
+  state.reportLocation = document.getElementById('reportLocation').value;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    setTimeout(() => {
+      document.getElementById('saveStatus').className = 'saved-indicator';
+      document.getElementById('saveStatus').textContent = '● Guardado ' + new Date().toLocaleTimeString('es-ES');
+    }, 300);
+  } catch(e) {
+    document.getElementById('saveStatus').textContent = '⚠️ Error al guardar (espacio lleno)';
+    console.error(e);
+  }
+}
+
+function loadState() {
+  const data = localStorage.getItem(STORAGE_KEY);
+  if (!data) return;
+  try {
+    const parsed = JSON.parse(data);
+    state = Object.assign(state, parsed);
+    document.getElementById('projectTitle').value = state.projectTitle || '';
+    document.getElementById('inspectorName').value = state.inspectorName || '';
+    document.getElementById('inspectorRole').value = state.inspectorRole || '';
+    document.getElementById('reportDate').value = state.reportDate || '';
+    document.getElementById('reportLocation').value = state.reportLocation || '';
+    renderPlanTabs();
+    if (state.activePlanId) showPlan(state.activePlanId);
+    renderFindings();
+    if (state.signature) showSignaturePreview();
+  } catch(e) { console.error('Error cargando estado:', e); }
+}
+
+// Auto-save al cambiar inputs
+['projectTitle','inspectorName','inspectorRole','reportDate','reportLocation'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    clearTimeout(window._saveTimer);
+    window._saveTimer = setTimeout(saveState, 800);
+  });
+});
+
+// ============ MULTIPLES PLANOS ============
+document.getElementById('planFile').addEventListener('change', async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  document.getElementById('dwgNotice').style.display = 'none';
+
+  if (ext === 'pdf') {
+    await loadPDF(file);
+  } else if (['png','jpg','jpeg'].includes(ext)) {
+    loadImage(file);
+  } else if (ext === 'dwg') {
+    document.getElementById('dwgNotice').style.display = 'block';
+    return;
+  } else if (ext === 'dxf') {
+    alert('DXF no soportado directamente. Convierte a PDF.');
+    return;
+  }
+  e.target.value = '';
+});
+
+async function loadPDF(file) {
+  const reader = new FileReader();
+  reader.onload = async function() {
+    const pdf = await pdfjsLib.getDocument({ data: reader.result }).promise;
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: 2 });
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+    addPlan(file.name, canvas.toDataURL('image/jpeg', 0.85), canvas.width, canvas.height);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function loadImage(file) {
+  const reader = new FileReader();
+  reader.onload = function() {
+    const img = new Image();
+    img.onload = function() {
+      addPlan(file.name, reader.result, img.width, img.height);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function usePlaceholder() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000; canvas.height = 700;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = '#dde'; ctx.lineWidth = 1;
+  for (let x=0; x<canvas.width; x+=50) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }
+  for (let y=0; y<canvas.height; y+=50) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }
+  ctx.fillStyle = '#666'; ctx.font = '20px sans-serif';
+  ctx.fillText('Lienzo en blanco - Plano ' + (state.plans.length+1), 30, 40);
+  addPlan('Lienzo_'+(state.plans.length+1), canvas.toDataURL('image/jpeg', 0.85), canvas.width, canvas.height);
+  document.getElementById('dwgNotice').style.display = 'none';
+}
+
+function addPlan(name, dataUrl, w, h) {
+  const id = 'plan_' + Date.now();
+  state.plans.push({ id, name: name.substring(0, 20), dataUrl, width: w, height: h });
+  state.activePlanId = id;
+  renderPlanTabs();
+  showPlan(id);
+  saveState();
+}
+
+function renderPlanTabs() {
+  const container = document.getElementById('planTabs');
+  container.innerHTML = '';
+  state.plans.forEach(p => {
+    const count = state.findings.filter(f => f.planId === p.id).length;
+    const tab = document.createElement('div');
+    tab.className = 'plan-tab' + (p.id === state.activePlanId ? ' active' : '');
+    tab.innerHTML = `${
